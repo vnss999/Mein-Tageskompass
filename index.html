@@ -128,6 +128,12 @@
       <button class="iconbtn" id="nextDay" aria-label="Nächster Tag">›</button>
     </div>
     <p class="sub" id="daySub">Ein kleiner Schritt reicht. Du kannst jederzeit nachtragen.</p>
+    <section class="card hidden" id="backupReminder" aria-live="polite">
+      <div class="section-title"><h2>Backup noch offen</h2><span class="muted">Datensicherung</span></div>
+      <p class="muted" id="backupReminderText" style="margin-top:0">Deine letzte bestätigte Sicherung ist älter als heute.</p>
+      <button class="actionbtn" id="catchupBackup" style="width:100%;border-color:var(--sage);color:#B9C9B3">JSON-Backup jetzt erstellen</button>
+      <p class="muted" style="margin-bottom:0">Speichere die Datei in „Dateien → iCloud Drive → Tageskompass-Backups“.</p>
+    </section>
 
     <section class="card">
       <div class="section-title"><h2>Morgen-Check</h2><span class="muted">1× täglich</span></div>
@@ -210,9 +216,22 @@
         <button class="actionbtn" id="csvExport">CSV exportieren</button>
         <button class="actionbtn" id="jsonExport">JSON-Backup</button>
         <button class="actionbtn" id="jsonImportBtn">Backup importieren</button>
-        <button class="actionbtn" id="printReport">Arztbericht / PDF</button>
+        <div style="width:100%;margin-top:4px">
+          <label for="reportLanguage" style="display:block;margin:0 0 7px;color:var(--muted);font-size:14px">Sprache des Arztberichts</label>
+          <select id="reportLanguage" style="width:100%;min-height:48px;padding:9px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text)">
+            <option value="de">Deutsch</option><option value="en">English</option><option value="no">Norsk (Bokmål)</option>
+          </select>
+        </div>
+        <button class="actionbtn" id="printReport">Arztbericht erstellen / PDF</button>
+        <p class="muted" id="reportStatus" style="margin:8px 0 0">Für Englisch und Norwegisch werden Berichtstexte und persönliche Notizen online übersetzt.</p>
       </div>
       <input type="file" id="jsonFile" accept="application/json,.json" class="hidden">
+      <div style="margin-top:13px;padding-top:12px;border-top:1px solid var(--line)">
+        <div class="row between"><strong style="font-size:14px">Letzte bestätigte Sicherung</strong><span class="muted" id="lastBackupLabel">Noch keine</span></div>
+        <p class="muted">Nach dem Export lege die Datei in iCloud Drive ab und bestätige anschließend hier.</p>
+        <button class="actionbtn" id="confirmBackup" style="width:100%">Ich habe das Backup in Dateien abgelegt</button>
+        <p class="muted">Safari kann nicht selbst prüfen, ob die Datei tatsächlich in iCloud Drive gespeichert wurde.</p>
+      </div>
       <p class="muted" style="margin-bottom:0">Empfehlung: regelmäßig ein JSON-Backup in „Dateien“ oder iCloud Drive ablegen.</p>
     </section>
     <section class="card">
@@ -266,7 +285,30 @@
   function save(){
     try { localStorage.setItem(KEY,JSON.stringify(data)); $('saveState').textContent='Gespeichert ✓'; }
     catch(e){ $('saveState').textContent='Speicherproblem'; $('saveState').style.color='var(--terra)'; }
-    refreshSummary(); renderSlots(); renderTable();
+    refreshSummary(); renderSlots(); renderTable(); updateBackupStatus();
+  }
+
+  const BACKUP_KEY='tageskompass.backup.confirmedDate.v1';
+  function lastBackupDate(){return localStorage.getItem(BACKUP_KEY)||'';}
+  function updateBackupStatus(){
+    const last=lastBackupDate(), label=$('lastBackupLabel');
+    if(label) label.textContent=last?new Date(last+'T12:00:00').toLocaleDateString('de-DE'):'Noch keine';
+    const due=!last||last<todayISO(), card=$('backupReminder');
+    if(card){
+      card.classList.toggle('hidden',!due);
+      $('backupReminderText').textContent=last
+        ?'Deine letzte bestätigte Sicherung ist vom '+new Date(last+'T12:00:00').toLocaleDateString('de-DE')+'. Bitte hole sie jetzt nach.'
+        :'Du hast noch keine Sicherung bestätigt. Erstelle am besten jetzt dein erstes JSON-Backup.';
+    }
+  }
+  function createDatedBackup(){
+    download('Tageskompass-Backup-'+todayISO()+'.json',JSON.stringify(data,null,2),'application/json');
+    $('saveState').textContent='Backup exportiert – bitte in Dateien ablegen';
+  }
+  function confirmBackupSaved(){
+    if(!confirm('Hast du das heutige JSON-Backup tatsächlich in Dateien → iCloud Drive → Tageskompass-Backups abgelegt?'))return;
+    localStorage.setItem(BACKUP_KEY,todayISO()); updateBackupStatus();
+    alert('Die Sicherung für heute ist als erledigt markiert.');
   }
   function hasContent(d){ return d && (d.notes || Object.values(d.morning||{}).some(Boolean) || Object.values(d.daily||{}).some(Boolean) || d.slots?.some(s=>s.symptoms.length||s.activities.length)); }
   function toggleList(container,items,type,active,fn){
@@ -394,11 +436,82 @@
   $('rangeFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{range=+b.dataset.range;$('rangeFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));renderTrend();});
   $('trendSymptom').onchange=e=>{selectedTrend=e.target.value;renderTrend();};
   $('csvExport').onclick=exportCSV;
-  $('jsonExport').onclick=()=>download('tageskompass-backup-'+todayISO()+'.json',JSON.stringify(data,null,2),'application/json');
+  $('jsonExport').onclick=createDatedBackup;
+  $('catchupBackup').onclick=createDatedBackup;
+  $('confirmBackup').onclick=confirmBackupSaved;
   $('jsonImportBtn').onclick=()=>$('jsonFile').click();
   $('jsonFile').onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value='';};
-  $('printReport').onclick=()=>{showView('tableView');setTimeout(()=>window.print(),100);};
+  async function translateReportText(text,target){
+    if(!text || target==='de') return text;
+    const lang='de|'+(target==='no'?'no':target);
+    const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+encodeURIComponent(lang);
+    const response=await fetch(url,{method:'GET'});
+    if(!response.ok) throw new Error('Übersetzungsdienst nicht erreichbar.');
+    const payload=await response.json();
+    const translated=payload?.responseData?.translatedText;
+    if(!translated || payload.responseStatus!==200) throw new Error('Übersetzung konnte nicht erstellt werden.');
+    return translated;
+  }
+  function reportDate(iso,locale){return new Date(iso+'T12:00:00').toLocaleDateString(locale,{weekday:'long',day:'2-digit',month:'long',year:'numeric'});}
+  function buildGermanDay(date,d){
+    const lines=[];
+    lines.push('Datum: '+reportDate(date,'de-DE'));
+    d.slots.forEach((slot,i)=>{
+      const symptoms=slot.symptoms||[], activities=slot.activities||[];
+      if(symptoms.length||activities.length){
+        lines.push(slots[i]+': '+(symptoms.length?'Symptome: '+symptoms.join(', '):'')+(symptoms.length&&activities.length?' | ':'')+(activities.length?'Aktivitäten: '+activities.join(', '):''));
+      }
+    });
+    const sleep=morningLabels.filter((x,i)=>d.morning?.[i]);
+    const daily=dailyLabels.filter((x,i)=>d.daily?.[i]);
+    if(sleep.length) lines.push('Schlaf: '+sleep.join(', '));
+    if(daily.length) lines.push('Tages-Checks: '+daily.join(', '));
+    if(d.notes) lines.push('Persönliche Notizen: '+d.notes);
+    return lines.join('\n');
+  }
+  async function createDoctorReport(){
+    const target=$('reportLanguage').value;
+    const locale=target==='en'?'en-GB':target==='no'?'nb-NO':'de-DE';
+    const popup=window.open('','_blank');
+    if(!popup){alert('Bitte erlaube Pop-ups für diese App, damit der Arztbericht geöffnet werden kann.');return;}
+    const button=$('printReport'),status=$('reportStatus');
+    button.disabled=true;button.textContent='Bericht wird erstellt …';
+    try{
+      const entries=Object.entries(data.days).filter(([date,d])=>hasContent(d)).sort((a,b)=>a[0].localeCompare(b[0]));
+      const title=target==='en'?'Medical summary':target==='no'?'Medisinsk sammendrag':'Ärztlicher Tagesbericht';
+      const intro=target==='en'?'This report summarizes the entries recorded in the daily log. It is not a diagnosis.':target==='no'?'Denne rapporten oppsummerer oppføringene i dagboken. Den er ikke en diagnose.':'Dieser Bericht fasst die dokumentierten Einträge zusammen. Er stellt keine Diagnose dar.';
+      const content=[];
+      for(const [date,d] of entries){
+        const german=buildGermanDay(date,d);
+        let translated=german;
+        if(target!=='de'){
+          const chunks=german.split('\n');
+          const result=[];
+          for(const chunk of chunks){
+            if(chunk.length<=450) result.push(await translateReportText(chunk,target));
+            else {
+              // Split long free-text notes into safe request sizes without changing stored originals.
+              const parts=chunk.match(/.{1,400}(?:\s|$)/g)||[chunk];
+              const translatedParts=[];
+              for(const part of parts) translatedParts.push(await translateReportText(part.trim(),target));
+              result.push(translatedParts.join(' '));
+            }
+          }
+          translated=result.join('\n');
+        } else {
+          translated=german;
+        }
+        content.push('<section><h2>'+esc(reportDate(date,locale))+'</h2><pre>'+esc(translated.replace(/^Datum:.*\n?/,'').trim())+'</pre></section>');
+      }
+      const html='<!doctype html><html lang="'+(target==='no'?'nb':target)+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:15px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#20242b;max-width:850px;margin:32px auto;padding:0 22px}h1{font-size:25px}h2{font-size:18px;margin-bottom:6px}p{color:#555}section{border-top:1px solid #ddd;padding:12px 0}pre{white-space:pre-wrap;font:inherit;margin:0}.hint{font-size:12px;color:#666;margin-top:28px}@media print{body{margin:12mm auto;padding:0}button{display:none}}</style></head><body><h1>'+esc(title)+'</h1><p>'+esc(intro)+'</p>'+(content.join('')||'<p>No entries / Keine Einträge.</p>')+'<p class="hint">'+(target==='en'?'Generated from user-entered records. Please verify translations and clinical wording.':target==='no'?'Generert fra brukerens egne registreringer. Kontroller oversettelsen og det medisinske innholdet.':'Erstellt aus den eigenen Einträgen. Übersetzungen und medizinische Formulierungen bitte prüfen.')+'</p><button onclick="window.print()">'+(target==='en'?'Print / Save as PDF':target==='no'?'Skriv ut / Lagre som PDF':'Drucken / Als PDF sichern')+'</button></body></html>';
+      popup.document.open();popup.document.write(html);popup.document.close();
+      status.textContent=target==='de'?'Deutscher Bericht wurde erstellt.':target==='en'?'English report created.':'Norsk rapport er opprettet.';
+    }catch(err){popup.close();status.textContent='Übersetzung fehlgeschlagen: '+err.message;alert('Der Arztbericht konnte nicht übersetzt werden. Prüfe die Internetverbindung und versuche es erneut. Deine gespeicherten Einträge wurden nicht verändert.');}
+    finally{button.disabled=false;button.textContent='Arztbericht erstellen / PDF';}
+  }
+  $('printReport').onclick=createDoctorReport;
   renderToday();
+  updateBackupStatus();
   if('serviceWorker' in navigator && location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
 </script>

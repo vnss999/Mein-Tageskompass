@@ -39,3 +39,16 @@ Manifest, Apple-Web-App-Metadaten, Touch-Icons, Service Worker für App-Shell-Ca
 
 ## Medizinische Einordnung
 Die App ist ein persönliches Dokumentationswerkzeug. Diagramme beschreiben zeitliche Zusammenhänge und stellen keine medizinische Diagnose oder Kausalitätsbehauptung dar.
+
+
+## Ergänzung: Backup-Nachholmechanismus
+- `tageskompass.backup.confirmedDate.v1` speichert das Datum der letzten bestätigten Ablage.
+- Beim App-Start wird geprüft, ob für heute eine Sicherung bestätigt wurde.
+- Fehlt die Bestätigung, erscheint im Bereich „Heute“ eine dezente Nachholkarte.
+- Dateiname: `Tageskompass-Backup-YYYY-MM-DD.json`.
+- Nach manueller Ablage in iCloud Drive bestätigt der Nutzer die Sicherung in der App.
+- Eine iOS-PWA kann nicht zuverlässig im Hintergrund starten, ohne Nutzerinteraktion in iCloud Drive schreiben oder die erfolgreiche Ablage selbst verifizieren.
+
+
+## Mehrsprachiger Arztbericht
+Sprachauswahl: Deutsch, Englisch und Norwegisch (Bokmål). Persönliche Notizen und Berichtstexte werden bei Auswahl einer Fremdsprache über die MyMemory-Übersetzungs-API übertragen und übersetzt. Die lokale Datenhaltung und Originaleinträge bleiben unverändert. Die Übersetzungsfunktion benötigt Internetzugang; die Übersetzungsqualität ist vor ärztlicher Verwendung zu prüfen.

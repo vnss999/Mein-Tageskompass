@@ -36,3 +36,16 @@ Die Dateien müssen über einen Webserver mit HTTPS (oder `localhost`) ausgelief
 - JSON-Export, Datenlöschung in Testprofil und JSON-Wiederherstellung
 - Druck-/PDF-Ansicht
 - Backup-Routine vor iOS-Updates oder Gerätewechsel
+
+
+## Tägliche JSON-Sicherung – Nachholen beim nächsten Öffnen
+- Beim Öffnen erscheint ein Hinweis, wenn für heute noch kein Backup als abgelegt bestätigt wurde.
+- Der Export erzeugt `Tageskompass-Backup-YYYY-MM-DD.json`.
+- Auf dem iPhone die Datei in „Dateien → iCloud Drive → Tageskompass-Backups“ ablegen.
+- Danach in der App unter „Tabelle“ „Ich habe das Backup in Dateien abgelegt“ betätigen.
+- Die App kann nicht selbst prüfen, ob die Datei tatsächlich in iCloud Drive gespeichert wurde; die Bestätigung ist manuell.
+- Der Nachholhinweis erscheint beim nächsten Öffnen. Die PWA läuft dafür nicht im Hintergrund.
+
+
+## Mehrsprachiger Arztbericht
+Im Bereich „Tabelle & Export“ kann der Arztbericht auf Deutsch, Englisch oder Norwegisch (Bokmål) erstellt werden. Für Englisch und Norwegisch werden die Berichtstexte einschließlich persönlicher Notizen über die MyMemory-Übersetzungs-API online übersetzt. Dabei werden die zu übersetzenden Texte an MyMemory übermittelt; eine Internetverbindung ist erforderlich. Die Originaleinträge auf dem Gerät werden nicht verändert. Übersetzungen können Fehler enthalten und sollten vor einer medizinischen Verwendung geprüft werden.
