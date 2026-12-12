@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tageskompass">
+  <meta name="description" content="Reizarme, lokale Tageserfassung von Symptomen und Selbstfürsorge.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Mein Tageskompass</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#0F1115; --card:#1A1D24; --card2:#20242D; --line:#303540;
+      --text:#D8D9D5; --muted:#969B9D; --soft:#B7B9B4;
+      --terra:#C98778; --terra-bg:#352522; --sage:#9BAF96; --sage-bg:#222E26;
+      --blue:#91A9C2; --blue-bg:#222B36; --accent:#B9B2A2;
+      --radius:17px; --tap:50px;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html { background:var(--bg); }
+    body { margin:0; background:var(--bg); color:var(--text); font-size:16px; line-height:1.45; }
+    button,input,textarea,select { font:inherit; }
+    button { color:inherit; }
+    .app { min-height:100dvh; padding:calc(env(safe-area-inset-top) + 12px) 16px calc(94px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:2px 2px 18px; }
+    .brand { font-size:19px; font-weight:650; letter-spacing:.1px; }
+    .saved { color:var(--sage); font-size:13px; white-space:nowrap; }
+    h1 { font-size:25px; margin:0 0 4px; font-weight:650; letter-spacing:-.4px; }
+    h2 { font-size:18px; font-weight:620; margin:0 0 12px; }
+    h3 { font-size:15px; font-weight:600; color:var(--soft); margin:18px 0 9px; }
+    p,.hint { color:var(--muted); }
+    .sub { margin:0 0 18px; color:var(--muted); font-size:14px; }
+    .card { background:var(--card); border:1px solid rgba(255,255,255,.035); border-radius:var(--radius); padding:15px; margin:0 0 13px; }
+    .row { display:flex; align-items:center; gap:9px; }
+    .between { justify-content:space-between; }
+    .datebar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:15px; }
+    .datebar strong { font-size:16px; text-align:center; }
+    .iconbtn,.smallbtn { min-height:44px; min-width:44px; border:1px solid var(--line); border-radius:13px; background:var(--card); color:var(--text); }
+    .smallbtn { padding:8px 12px; min-width:0; font-size:14px; }
+    input[type=date] { min-height:44px; width:100%; color:var(--text); background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:8px; font-size:16px; }
+    .slotgrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+    .slot { min-height:56px; border:1px solid var(--line); border-radius:13px; background:var(--card2); padding:7px 4px; text-align:center; font-size:13px; color:var(--soft); position:relative; }
+    .slot.active { border:2px solid var(--accent); background:#2A2D34; color:var(--text); padding:6px 3px; }
+    .dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-left:4px; vertical-align:middle; background:transparent; }
+    .dot.sym { background:var(--terra); } .dot.act { background:var(--sage); }
+    .section-title { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:11px; }
+    .section-title h2 { margin:0; }
+    .togglegrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .toggle { min-height:var(--tap); border:1px solid var(--line); border-radius:13px; padding:11px 12px; background:var(--card2); text-align:left; color:var(--soft); display:flex; align-items:center; gap:9px; font-size:15px; line-height:1.25; }
+    .toggle .mark { width:17px; height:17px; flex:0 0 17px; border:1px solid #646A70; border-radius:5px; display:grid; place-items:center; font-size:12px; }
+    .toggle[aria-pressed=true] .mark { background:currentColor; border-color:currentColor; }
+    .toggle[aria-pressed=true] .mark::after { content:"✓"; color:var(--bg); font-weight:800; }
+    .toggle.sym[aria-pressed=true] { border-color:var(--terra); background:var(--terra-bg); color:#E0B0A4; }
+    .toggle.rest[aria-pressed=true] { border-color:var(--sage); background:var(--sage-bg); color:#B9C9B3; }
+    .toggle.activeStim[aria-pressed=true] { border-color:var(--blue); background:var(--blue-bg); color:#B2C4D8; }
+    .toggle.neutral[aria-pressed=true] { border-color:#A9A394; background:#302F2A; color:#D2CCB9; }
+    details { border-top:1px solid var(--line); margin-top:13px; padding-top:11px; }
+    summary { min-height:42px; display:flex; align-items:center; justify-content:space-between; color:var(--soft); cursor:pointer; list-style:none; font-weight:560; }
+    summary::-webkit-details-marker { display:none; }
+    summary::after { content:"＋"; color:var(--muted); font-size:18px; }
+    details[open] summary::after { content:"−"; }
+    .checklist { display:grid; gap:7px; }
+    .checkrow { min-height:48px; display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:12px; background:var(--card2); color:var(--soft); }
+    .checkrow input { width:20px; height:20px; accent-color:var(--sage); flex:0 0 auto; }
+    textarea { width:100%; min-height:104px; resize:vertical; background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:13px; padding:12px; font-size:16px; }
+    .nap-options { display:flex; gap:7px; margin-top:9px; }
+    .nap-options button,.filter button { flex:1; min-height:44px; border:1px solid var(--line); border-radius:11px; background:var(--card2); color:var(--soft); font-size:14px; }
+    .nap-options button.selected,.filter button.selected { border-color:var(--sage); color:#C0CFBA; background:var(--sage-bg); }
+    .scoreline { display:flex; align-items:baseline; gap:8px; }
+    .score { font-size:32px; font-weight:650; font-variant-numeric:tabular-nums; }
+    .scorelabel { color:var(--muted); font-size:13px; }
+    .tabs { position:fixed; z-index:10; bottom:0; left:0; right:0; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:rgba(18,20,25,.97); border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:760px; margin:auto; }
+    .tab { min-height:57px; border:0; border-radius:14px; background:transparent; color:var(--muted); font-size:13px; display:grid; place-content:center; gap:1px; }
+    .tab span:first-child { font-size:19px; }
+    .tab.active { color:var(--text); background:#292D35; }
+    .view { display:none; } .view.active { display:block; }
+    .filter { display:flex; gap:7px; margin:12px 0; }
+    .chartwrap { background:var(--card2); border-radius:13px; padding:10px; overflow:hidden; }
+    canvas { display:block; width:100%; height:230px; }
+    .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--muted); margin-top:8px; }
+    .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+    .barlist { display:grid; gap:8px; }
+    .barrow { display:grid; grid-template-columns:76px 1fr 28px; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+    .bartrack { height:9px; border-radius:9px; background:#30343D; overflow:hidden; }
+    .barfill { height:100%; border-radius:9px; background:var(--terra); }
+    .daycard { border-bottom:1px solid var(--line); padding:13px 0; }
+    .daycard:first-child { padding-top:0; }
+    .daycard:last-child { border:0; padding-bottom:0; }
+    .dayhead { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+    .dayhead strong { font-size:15px; }
+    .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+    .chip { font-size:12px; padding:5px 8px; border-radius:9px; background:var(--card2); color:var(--soft); }
+    .chip.sym { color:#D9A99D; background:var(--terra-bg); }
+    .chip.rest { color:#B8C9B1; background:var(--sage-bg); }
+    .chip.blue { color:#B2C4D8; background:var(--blue-bg); }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .actionbtn { min-height:50px; border:1px solid var(--line); border-radius:13px; background:var(--card2); color:var(--text); padding:10px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .empty { text-align:center; padding:22px 10px; color:var(--muted); }
+    .symptom-select { width:100%; min-height:48px; border:1px solid var(--line); border-radius:12px; background:var(--card2); color:var(--text); padding:8px 10px; font-size:16px; }
+    .warning { border-left:3px solid var(--terra); padding:9px 11px; color:var(--muted); background:#211D1D; border-radius:8px; font-size:13px; }
+    .hidden { display:none !important; }
+    @media(max-width:370px) { .togglegrid { grid-template-columns:1fr; } .slotgrid { grid-template-columns:repeat(2,1fr); } .app { padding-left:12px; padding-right:12px; } }
+    @media print {
+      body { background:white; color:#222; } .app { padding:0; max-width:none; } header,.tabs,.no-print { display:none !important; }
+      .card { background:white; border:1px solid #ccc; break-inside:avoid; } .muted,.sub,.hint,p { color:#555; }
+      .view { display:none !important; } #tableView { display:block !important; }
+      .chip { border:1px solid #ddd; background:white !important; color:#222 !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header><div class="brand">Mein Tageskompass</div><div class="saved" id="saveState" aria-live="polite">Lokal gespeichert</div></header>
+
+  <main id="todayView" class="view active">
+    <div class="datebar">
+      <button class="iconbtn" id="prevDay" aria-label="Vorheriger Tag">‹</button>
+      <div style="flex:1;text-align:center">
+        <strong id="dateLabel">Heute</strong>
+        <input id="datePicker" type="date" aria-label="Datum auswählen" style="margin-top:6px;max-width:175px">
+      </div>
+      <button class="iconbtn" id="nextDay" aria-label="Nächster Tag">›</button>
+    </div>
+    <p class="sub" id="daySub">Ein kleiner Schritt reicht. Du kannst jederzeit nachtragen.</p>
+
+    <section class="card">
+      <div class="section-title"><h2>Morgen-Check</h2><span class="muted">1× täglich</span></div>
+      <div id="morningChecks" class="checklist"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>Zeitfenster</h2><span class="muted" id="slotHint">Aktueller Zeitraum</span></div>
+      <div class="slotgrid" id="slotGrid"></div>
+      <p class="muted" style="margin:10px 0 0">Terrakotta = Symptome · Salbei = Aktivitäten</p>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>Symptome</h2><span class="muted">pro Slot höchstens 1 Punkt</span></div>
+      <div id="favorites" class="togglegrid"></div>
+      <div id="symptomGroups"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>Positive Aktivitäten</h2><span class="muted">ohne Bewertung</span></div>
+      <h3 style="margin-top:0">Erholung</h3>
+      <div id="restActivities" class="togglegrid"></div>
+      <div id="napDuration" class="hidden">
+        <p class="muted" style="margin:10px 0 6px">Wie lange ungefähr?</p>
+        <div class="nap-options" id="napOptions">
+          <button data-nap="< 30 Min.">&lt; 30 Min.</button>
+          <button data-nap="30–60 Min.">30–60 Min.</button>
+          <button data-nap="> 60 Min.">&gt; 60 Min.</button>
+        </div>
+      </div>
+      <h3>Aktive Reize / Beschäftigung</h3>
+      <div id="stimActivities" class="togglegrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>Tages-Check</h2><span class="muted">1× täglich</span></div>
+      <div id="dailyChecks" class="checklist"></div>
+    </section>
+
+    <section class="card">
+      <h2>Randnotizen</h2>
+      <textarea id="notes" placeholder="Besonderheiten, Ereignisse oder Gedanken …" aria-label="Randnotizen"></textarea>
+      <p class="muted" style="margin-bottom:0">Wird beim Schreiben automatisch lokal gespeichert.</p>
+    </section>
+    <section class="card">
+      <div class="section-title"><h2>Tagesübersicht</h2><span class="muted">automatisch</span></div>
+      <div class="row between"><div><div class="score" id="totalScore">0</div><div class="scorelabel">Gesamt-Symptom-Score</div></div><div style="text-align:right"><div id="symptomCount" style="font-size:20px;font-weight:600">0</div><div class="scorelabel">Symptome erfasst</div></div></div>
+      <div id="miniScores" class="chips"></div>
+    </section>
+  </main>
+
+  <main id="trendView" class="view">
+    <h1>Verlauf</h1><p class="sub">Muster erkennen, ohne daraus automatisch Ursachen abzuleiten.</p>
+    <div class="filter" id="rangeFilter">
+      <button class="selected" data-range="7">7 Tage</button><button data-range="14">14 Tage</button><button data-range="30">30 Tage</button>
+    </div>
+    <section class="card">
+      <h2>Symptomverlauf</h2>
+      <label class="muted" for="trendSymptom">Angezeigte Kurve</label>
+      <select class="symptom-select" id="trendSymptom" style="margin:7px 0 12px"></select>
+      <div class="chartwrap"><canvas id="trendChart" width="700" height="300" aria-label="Diagramm des Symptomverlaufs"></canvas></div>
+      <div class="legend"><span><i style="background:#C98778"></i>Symptom-Score</span><span><i style="background:#9BAF96"></i>Erholung</span><span><i style="background:#91A9C2"></i>Aktive Reize</span></div>
+      <p class="muted">Aktivitätsmarker zeigen die Anzahl dokumentierter Aktivitäten pro Tag. Sie beweisen keine Ursache-Wirkung-Beziehung.</p>
+    </section>
+    <section class="card">
+      <h2>Tageszeit-Profil</h2><p class="muted">Summe aller Symptom-Klicks je Zeitfenster im gewählten Zeitraum.</p>
+      <div id="timeProfile" class="barlist"></div>
+    </section>
+    <section class="card">
+      <h2>Einordnung</h2>
+      <p class="muted">Die Auswertung beschreibt deine Einträge. Sie ist kein medizinischer Test und ersetzt keine ärztliche Einschätzung.</p>
+    </section>
+  </main>
+
+  <main id="tableView" class="view">
+    <h1>Tabelle & Export</h1><p class="sub">Deine Einträge chronologisch und lokal verfügbar.</p>
+    <section class="card">
+      <div class="section-title"><h2>Export & Backup</h2></div>
+      <div class="actions">
+        <button class="actionbtn" id="csvExport">CSV exportieren</button>
+        <button class="actionbtn" id="jsonExport">JSON-Backup</button>
+        <button class="actionbtn" id="jsonImportBtn">Backup importieren</button>
+        <button class="actionbtn" id="printReport">Arztbericht / PDF</button>
+      </div>
+      <input type="file" id="jsonFile" accept="application/json,.json" class="hidden">
+      <p class="muted" style="margin-bottom:0">Empfehlung: regelmäßig ein JSON-Backup in „Dateien“ oder iCloud Drive ablegen.</p>
+    </section>
+    <section class="card">
+      <div class="section-title"><h2>Dokumentierte Tage</h2><span class="muted" id="recordCount"></span></div>
+      <div id="dayTable"></div>
+    </section>
+    <section class="warning">Die Daten liegen nur in diesem Browser auf diesem Gerät. Beim Löschen von Safari-Website-Daten können sie verloren gehen. Exportiere regelmäßig ein Backup.</section>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="Hauptnavigation">
+  <button class="tab active" data-view="todayView"><span>◷</span><span>Heute</span></button>
+  <button class="tab" data-view="trendView"><span>⌁</span><span>Verlauf</span></button>
+  <button class="tab" data-view="tableView"><span>▤</span><span>Tabelle</span></button>
+</nav>
+
+<script>
+(() => {
+  'use strict';
+  const KEY = 'tageskompass.data.v1';
+  const slots = ['06:00–08:00','08:00–10:00','10:00–12:00','12:00–14:00','14:00–16:00','16:00–18:00','18:00–20:00','20:00–22:00'];
+  const favorites = ['Bleierne Erschöpfung','Diffuse Körperschmerzen','Brain Fog / Konzentration fehlt','Sprechen kostet Kraft','Reizüberflutung (Licht / Geräusche)','Neben sich stehen (nicht richtig anwesend)','Verschwommenes Sehen'];
+  const groups = {
+    'Energie & Körper':['Muskelkraft fehlt','Nachwirkung spürbar (PEM)','Grippegefühl','Innere Unruhe („Wired but tired“)'],
+    'Kopf & Denken':['Wortfindungsstörungen','Vergesslichkeit'],
+    'Schmerzen & Nerven':['Muskelschmerzen / Muskelkater','Gelenkschmerzen','Kopfschmerzen / Druck im Kopf','Nacken-/Schulterverspannung','Kribbeln / Taubheitsgefühl','Hautempfindlichkeit'],
+    'Kreislauf & Vegetativ':['Schwindel / Benommenheit','Herzrasen / Herzstolpern','Kurzatmigkeit','Frieren / Kältegefühl','Schwitzen / Hitzewallungen'],
+    'Immunsystem & Verdauung':['Halsschmerzen / Kratzen','Empfindliche Lymphknoten','Magen-Darm-Beschwerden','Veränderter Appetit']
+  };
+  const allSymptoms = [...favorites, ...Object.values(groups).flat()];
+  const rest = ['Reine Ruhephase (kein Handy, keine Musik, einfach liegen/sitzen/sein)','Frische Luft','Mittagsschlaf / Powernap'];
+  const stim = ['Min. 45 Min. moderate Bewegung','Sozialer Kontakt (Austausch / Gespräch)','Buch lesen'];
+  const morningLabels = ['Nicht erholsam geschlafen','Intensive / anstrengende Träume','Nachts mehrfach aufgewacht','Einschlafprobleme'];
+  const dailyLabels = ['Ausreichend und abwechslungsreich gegessen','Ausreichend getrunken (1,5–2 L)'];
+  const $ = id => document.getElementById(id);
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const shiftDate = (iso,n) => { const d = new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function defaultDay(){ return {slots:Array.from({length:8},()=>({symptoms:[],activities:[],napDuration:''})),morning:{},daily:{},notes:''}; }
+  function validData(x){ return x && typeof x==='object' && x.version===1 && x.days && typeof x.days==='object' && !Array.isArray(x.days); }
+  let data;
+  try { const parsed=JSON.parse(localStorage.getItem(KEY)||'null'); data=validData(parsed)?parsed:{version:1,days:{}}; }
+  catch(e){ data={version:1,days:{}}; }
+  let selectedDate=todayISO(), selectedSlot=currentSlot(), range=7, selectedTrend='__total';
+  function currentSlot(){
+    const d=new Date(), mins=d.getHours()*60+d.getMinutes();
+    if(mins<360) return 0; if(mins>=1320) return 7;
+    return Math.min(7,Math.floor((mins-360)/120));
+  }
+  function day(iso=selectedDate){ if(!data.days[iso]) data.days[iso]=defaultDay(); return data.days[iso]; }
+  function save(){
+    try { localStorage.setItem(KEY,JSON.stringify(data)); $('saveState').textContent='Gespeichert ✓'; }
+    catch(e){ $('saveState').textContent='Speicherproblem'; $('saveState').style.color='var(--terra)'; }
+    refreshSummary(); renderSlots(); renderTable();
+  }
+  function hasContent(d){ return d && (d.notes || Object.values(d.morning||{}).some(Boolean) || Object.values(d.daily||{}).some(Boolean) || d.slots?.some(s=>s.symptoms.length||s.activities.length)); }
+  function toggleList(container,items,type,active,fn){
+    $(container).innerHTML=items.map((label,i)=>`<button class="toggle ${type}" data-item="${esc(label)}" aria-pressed="${active.includes(label)}"><span class="mark"></span><span>${esc(label)}</span></button>`).join('');
+    $(container).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>fn(b.dataset.item)));
+  }
+  function renderChecks(container,labels,obj){
+    $(container).innerHTML=labels.map((s,i)=>`<label class="checkrow"><input type="checkbox" data-check="${i}" ${obj[i]?'checked':''}><span>${esc(s)}</span></label>`).join('');
+    $(container).querySelectorAll('input').forEach(input=>input.addEventListener('change',()=>{obj[input.dataset.check]=input.checked;save();}));
+  }
+  function renderToday(){
+    const d=day();
+    $('dateLabel').textContent=selectedDate===todayISO()?'Heute':new Date(selectedDate+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    $('datePicker').value=selectedDate;
+    $('daySub').textContent=selectedDate===todayISO()?'Ein kleiner Schritt reicht. Du kannst jederzeit nachtragen.':'Nachtrag für einen vergangenen oder zukünftigen Tag.';
+    renderChecks('morningChecks',morningLabels,d.morning);
+    renderChecks('dailyChecks',dailyLabels,d.daily);
+    $('slotHint').textContent=slots[selectedSlot];
+    const s=d.slots[selectedSlot];
+    toggleList('favorites',favorites,'sym',s.symptoms, item=>{flip(s.symptoms,item);save();renderToday();});
+    $('symptomGroups').innerHTML=Object.entries(groups).map(([g,items],i)=>`<details><summary>${esc(g)}</summary><div class="togglegrid" id="group${i}" style="margin-top:8px"></div></details>`).join('');
+    Object.entries(groups).forEach(([g,items],i)=>toggleList('group'+i,items,'sym',s.symptoms,item=>{flip(s.symptoms,item);save();renderToday();}));
+    toggleList('restActivities',rest,'rest',s.activities,item=>{flip(s.activities,item);if(item==='Mittagsschlaf / Powernap'&&!s.activities.includes(item))s.napDuration='';save();renderToday();});
+    toggleList('stimActivities',stim,'activeStim',s.activities,item=>{flip(s.activities,item);save();renderToday();});
+    $('napDuration').classList.toggle('hidden',!s.activities.includes('Mittagsschlaf / Powernap'));
+    $('napOptions').querySelectorAll('button').forEach(b=>{b.classList.toggle('selected',s.napDuration===b.dataset.nap);b.onclick=()=>{s.napDuration=b.dataset.nap;save();renderToday();};});
+    $('notes').value=d.notes||'';
+    refreshSummary(); renderSlots();
+  }
+  function flip(arr,item){ const i=arr.indexOf(item); if(i>=0)arr.splice(i,1);else arr.push(item); }
+  function renderSlots(){
+    const d=day();
+    $('slotGrid').innerHTML=slots.map((label,i)=>{const x=d.slots[i];return `<button class="slot ${i===selectedSlot?'active':''}" data-slot="${i}">${label}<span class="dot ${x.symptoms.length?'sym':''}"></span><span class="dot ${x.activities.length?'act':''}"></span></button>`;}).join('');
+    $('slotGrid').querySelectorAll('button').forEach(b=>b.onclick=()=>{selectedSlot=+b.dataset.slot;renderToday();});
+  }
+  function refreshSummary(){
+    const d=day(); const counts={}; allSymptoms.forEach(x=>counts[x]=0);
+    let total=0, unique=0;
+    d.slots.forEach(s=>{s.symptoms.forEach(x=>{counts[x]=(counts[x]||0)+1;total++;});});
+    unique=Object.values(counts).filter(x=>x>0).length;
+    $('totalScore').textContent=total; $('symptomCount').textContent=unique;
+    $('miniScores').innerHTML=Object.entries(counts).filter(([k,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="chip sym">${esc(k)} · ${v}/8</span>`).join('')||'<span class="muted">Noch keine Symptome eingetragen.</span>';
+  }
+  function scoreFor(d,sym='__total'){return (d?.slots||[]).reduce((n,s)=>n+(sym==='__total'?s.symptoms.length:s.symptoms.includes(sym)?1:0),0);}
+  function activityCounts(d){let r=0,b=0;(d?.slots||[]).forEach(s=>s.activities.forEach(a=>{if(rest.includes(a))r++;if(stim.includes(a))b++;}));return {r,b};}
+  function renderTrend(){
+    const end=todayISO(), dates=Array.from({length:range},(_,i)=>shiftDate(end,i-range+1));
+    const sel=$('trendSymptom'); sel.innerHTML='<option value="__total">Gesamt-Symptom-Score</option>'+allSymptoms.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join(''); sel.value=selectedTrend;
+    const vals=dates.map(x=>scoreFor(data.days[x],selectedTrend));
+    drawChart($('trendChart'),dates,vals,dates.map(x=>activityCounts(data.days[x])));
+    const sums=slots.map((_,i)=>dates.reduce((n,x)=>n+(data.days[x]?.slots[i]?.symptoms.length||0),0));
+    $('timeProfile').innerHTML=slots.map((s,i)=>`<div class="barrow"><span>${s.slice(0,5)}</span><div class="bartrack"><div class="barfill" style="width:${Math.max(0,sums[i]/Math.max(1,...sums)*100)}%"></div></div><strong>${sums[i]}</strong></div>`).join('');
+  }
+  function drawChart(canvas,dates,vals,acts){
+    const ctx=canvas.getContext('2d'), w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+    const left=38,right=12,top=18,bottom=34,plotW=w-left-right,plotH=h-top-bottom,max=Math.max(4,...vals);
+    ctx.strokeStyle='#3A3F49';ctx.lineWidth=1;ctx.fillStyle='#9A9FA2';ctx.font='12px sans-serif';
+    for(let i=0;i<=4;i++){const y=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(String(Math.round(max*(4-i)/4)),5,y+4);}
+    const xAt=i=>left+(dates.length===1?plotW/2:i*plotW/(dates.length-1)), yAt=v=>top+plotH-(v/max)*plotH;
+    vals.forEach((v,i)=>{const x=xAt(i),a=acts[i];ctx.fillStyle='#9BAF96';ctx.fillRect(x-5,h-25,4,Math.min(14,a.r*3));ctx.fillStyle='#91A9C2';ctx.fillRect(x+1,h-25,4,Math.min(14,a.b*3));});
+    ctx.strokeStyle='#C98778';ctx.lineWidth=3;ctx.beginPath();vals.forEach((v,i)=>{const x=xAt(i),y=yAt(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
+    vals.forEach((v,i)=>{ctx.beginPath();ctx.fillStyle='#C98778';ctx.arc(xAt(i),yAt(v),4,0,Math.PI*2);ctx.fill();});
+    dates.forEach((d,i)=>{if(i%Math.ceil(dates.length/7)===0||i===dates.length-1){ctx.fillStyle='#9A9FA2';ctx.fillText(d.slice(8,10)+'.'+d.slice(5,7),xAt(i)-15,h-7);}});
+  }
+  function renderTable(){
+    const entries=Object.entries(data.days).filter(([k,v])=>hasContent(v)).sort((a,b)=>b[0].localeCompare(a[0]));
+    $('recordCount').textContent=entries.length+' Tage';
+    $('dayTable').innerHTML=entries.length?entries.map(([date,d])=>{
+      const score=scoreFor(d),sym={};d.slots.forEach(s=>s.symptoms.forEach(x=>sym[x]=(sym[x]||0)+1));
+      const acts=[...new Set(d.slots.flatMap(s=>s.activities))];
+      const sleep=morningLabels.filter((x,i)=>d.morning[i]).join(', ');
+      return `<article class="daycard"><div class="dayhead"><strong>${new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}</strong><span class="score" style="font-size:21px">${score}</span></div>
+        <div class="chips">${Object.entries(sym).map(([s,n])=>`<span class="chip sym">${esc(s)} · ${n}/8</span>`).join('')||'<span class="muted">Keine Symptome</span>'}</div>
+        <div class="chips">${acts.map(a=>`<span class="chip ${rest.includes(a)?'rest':'blue'}">${esc(a)}</span>`).join('')||''}</div>
+        ${sleep?`<p class="muted">Schlaf: ${esc(sleep)}</p>`:''}
+        ${d.notes?`<p class="muted">${esc(d.notes)}</p>`:''}
+        <button class="smallbtn no-print" data-open="${date}">Tag öffnen</button></article>`;
+    }).join(''):'<div class="empty">Noch keine dokumentierten Tage.</div>';
+    $('dayTable').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedDate=b.dataset.open;showView('todayView');renderToday();});
+  }
+  function showView(id){
+    document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===id));
+    if(id==='trendView')renderTrend(); if(id==='tableView')renderTable();
+    window.scrollTo(0,0);
+  }
+  function download(name,content,type){
+    const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}
+  function exportCSV(){
+    const rows=[['Datum','Gesamt-Score','Symptom','Punkte','Aktivitäten','Schlaf-Status','Tages-Check','Randnotiz']];
+    Object.entries(data.days).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([date,d])=>{
+      const counts={};d.slots.forEach(s=>s.symptoms.forEach(x=>counts[x]=(counts[x]||0)+1));
+      const symptoms=Object.entries(counts);
+      const acts=[...new Set(d.slots.flatMap(s=>s.activities))].join('; ');
+      const sleep=morningLabels.filter((x,i)=>d.morning[i]).join('; ');
+      const daily=dailyLabels.filter((x,i)=>d.daily[i]).join('; ');
+      if(!symptoms.length)rows.push([date,scoreFor(d),'',0,acts,sleep,daily,d.notes]);
+      else symptoms.forEach(([s,n])=>rows.push([date,scoreFor(d),s,n,acts,sleep,daily,d.notes]));
+    });
+    download('tageskompass-export.csv','\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+  }
+  function importJSON(file){
+    const reader=new FileReader();
+    reader.onload=()=>{try{
+      const parsed=JSON.parse(reader.result);
+      if(!validData(parsed))throw new Error('Das Backup hat kein unterstütztes Format.');
+      if(!confirm('Import ersetzt die aktuell gespeicherten Daten. Vorher bitte ein Backup exportieren. Fortfahren?'))return;
+      data={version:1,days:{}};
+      Object.entries(parsed.days).forEach(([date,d])=>{
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!d||!Array.isArray(d.slots)||d.slots.length!==8)throw new Error('Ungültiger Tageseintrag: '+date);
+        data.days[date]={...defaultDay(),...d,slots:d.slots.map(s=>({symptoms:Array.isArray(s.symptoms)?s.symptoms.filter(x=>allSymptoms.includes(x)):[],activities:Array.isArray(s.activities)?s.activities.filter(x=>[...rest,...stim].includes(x)):[],napDuration:['< 30 Min.','30–60 Min.','> 60 Min.'].includes(s.napDuration)?s.napDuration:''}))};
+      });
+      save();renderToday();alert('Backup wurde importiert.');
+    }catch(e){alert('Import nicht möglich: '+e.message);}};
+    reader.readAsText(file);
+  }
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+  $('prevDay').onclick=()=>{selectedDate=shiftDate(selectedDate,-1);renderToday();};
+  $('nextDay').onclick=()=>{selectedDate=shiftDate(selectedDate,1);renderToday();};
+  $('datePicker').onchange=e=>{if(e.target.value){selectedDate=e.target.value;renderToday();}};
+  $('notes').addEventListener('input',e=>{day().notes=e.target.value;save();});
+  $('rangeFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{range=+b.dataset.range;$('rangeFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));renderTrend();});
+  $('trendSymptom').onchange=e=>{selectedTrend=e.target.value;renderTrend();};
+  $('csvExport').onclick=exportCSV;
+  $('jsonExport').onclick=()=>download('tageskompass-backup-'+todayISO()+'.json',JSON.stringify(data,null,2),'application/json');
+  $('jsonImportBtn').onclick=()=>$('jsonFile').click();
+  $('jsonFile').onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value='';};
+  $('printReport').onclick=()=>{showView('tableView');setTimeout(()=>window.print(),100);};
+  renderToday();
+  if('serviceWorker' in navigator && location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+})();
+</script>
+</body>
+</html>
